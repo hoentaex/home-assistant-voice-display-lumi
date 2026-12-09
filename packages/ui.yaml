@@ -1550,6 +1550,11 @@ script:
                       // "Home Assistant nicht erreichbar" behaelt sein Icon
                       || (id(voice_assistant_phase) == ${phase_error}
                           && id(error_kind) != 2)
+                      // LUMI-CUSTOM: Wetter mit passendem Gesicht oder eine
+                      // Emotion aus Home Assistant
+                      || (id(voice_assistant_phase) == ${phase_result}
+                          && ((id(result_kind) == 3 && id(lumi_weather) != 0)
+                              || lumi::state.owns_reply()))
                       || (id(voice_assistant_phase) == ${phase_result}
                           && (id(result_kind) == 2 || id(result_kind) == 4)));
           then:

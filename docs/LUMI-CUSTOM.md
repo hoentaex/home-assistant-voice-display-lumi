@@ -26,8 +26,13 @@ grep -rn "LUMI-CUSTOM" --include="*.yaml" .
   | `talking` | Sprachausgabe läuft |
   | `happy` | Aktion erledigt (statt des grünen Gesichts) |
   | `confused` | nicht verstanden oder Fehler (statt Fragezeichen und Warndreieck) |
+  | `sleepy` | kurze Antwort (bis 45 Zeichen) mit „Nacht“, mit Zipfelmütze |
+  | `weather_sunny`, `weather_cloudy`, `weather_rain`, `weather_snow`, `weather_fog` | Home Assistant ruft `show_weather` auf (statt Symbol und Temperatur) |
 
   Ist Home Assistant nicht erreichbar, erscheint weiterhin das WLAN-Symbol.
+  Für Wetterlagen ohne Gesicht, etwa eine klare Nacht, bleibt es bei Symbol und
+  Temperatur. Die Zuordnung steht in `weather_emotion()` in `lumi/emotions.h`.
+- **Emotion aus Home Assistant**, siehe [Steuerung](#steuerung-aus-home-assistant).
 - **Größerer CPU-Cache** (`packages/lumi_performance.yaml`). Vorher verwarf die
   Aktivierungswort-Erkennung regelmäßig Audiodaten. Gemessen je 100 s nach dem
   Start, Ruhegesicht, zwei aktive Wörter:
@@ -44,6 +49,26 @@ grep -rn "LUMI-CUSTOM" --include="*.yaml" .
 Gerätename, Modell-IDs der Aktivierungswörter und Entitätsnamen bleiben
 unverändert. Daran hängen die Entity-IDs und die im Gerät gespeicherten
 Einstellungen.
+
+## Steuerung aus Home Assistant
+
+- **`select.*_emotion`**: dauerhafte Emotion, bleibt auch nach einem Neustart.
+- **`esphome.*_set_emotion`** mit `emotion` und `duration_s`: Emotion auf Zeit,
+  danach wieder die dauerhafte. `duration_s: 0` wirkt wie das Select.
+
+| Lumi | zeigt |
+|---|---|
+| hört zu, denkt nach, meldet einen Fehler | immer das Gesicht von Assist |
+| antwortet | die Emotion aus Home Assistant, wenn sie in diesem Gespräch gesetzt wurde, sonst das Gesicht von Assist |
+| ruht | die Emotion auf Zeit, sonst die dauerhafte |
+
+- Setzt Home Assistant die Emotion, während Lumi nachdenkt, läuft die Zeit erst
+  ab der Antwort.
+- Eine Emotion auf Zeit weckt das Display, höchstens für die eingestellte
+  Standby-Zeit. Eine dauerhafte lässt es dunkel.
+- Das gilt nur mit „Face“ als Standby-Seite.
+
+Beispiele zum Kopieren liegen in [`docs/ha-examples/`](ha-examples).
 
 ## Einrichten
 
@@ -79,6 +104,11 @@ ESPHOME_DATA_DIR="$HOME/.cache/esphome-lumi" ~/.venvs/esphome-lumi/bin/esphome c
 - `lumi/emotions.h`: Parametersätze, dort steht auch, wie eine neue dazukommt
 - `packages/lumi_emotions.yaml`: welcher Zustand welche Emotion zeigt
 - `lumi/face_engine.h`: Übergänge und Zeichnen
+- `lumi/emotion_state.h`: Vorrang zwischen Assist und Home Assistant, Test in
+  `tools/emotion_state_test.cpp`
+- `packages/lumi_control.yaml`: Select und Aktion für Home Assistant. Eine neue
+  Emotion auch dort in `options` eintragen
+- `lumi/face_deco.h`: Sonne, Wolke, Tropfen, Flocken, Nebel, Zipfelmütze
 
 Vorschau ohne Gerät, nach mindestens einem `esphome compile`. Sie nutzt den
 echten Animations-Code und schreibt ein Video und ein Übersichtsbild:
@@ -86,6 +116,12 @@ echten Animations-Code und schreibt ein Video und ein Übersichtsbild:
 ```bash
 ~/.venvs/esphome-lumi/bin/python tools/face_preview/preview.py ~/Desktop/lumi-vorschau
 ```
+
+### Für später vorgemerkt
+
+- Eigenes Gesicht für Gewitter (`lightning`, `lightning-rainy`), bisher Regen
+- Eigenes Gesicht für die klare Nacht (`clear-night`), bisher Symbol und
+  Temperatur
 
 ## Flashen per WLAN (OTA)
 

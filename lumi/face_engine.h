@@ -20,22 +20,27 @@
 #include <initializer_list>
 
 #include "emotions.h"
+#include "face_deco.h"
 
 namespace lumi {
 
 // Glow der Original-Widgets (face_glow). So weit muss die Wange ueberdecken.
 static constexpr int GLOW = 20;
 static constexpr int MOUTH_POINTS = 11;
+static constexpr float EYE_RATIO = 132.0f / 82.0f;  // face_eye_h / face_eye_w
 
 class FaceEngine {
  public:
-  void setup(lv_obj_t *eye_l, lv_obj_t *eye_r, lv_obj_t *mouth, lv_obj_t *tongue) {
+  void setup(lv_obj_t *eye_l, lv_obj_t *eye_r, lv_obj_t *mouth, lv_obj_t *tongue, lv_obj_t *cap_band,
+             lv_obj_t *cap_pom) {
     if (this->ready_)
       return;
     this->eye_[0] = eye_l;
     this->eye_[1] = eye_r;
     this->mouth_ = mouth;
     this->tongue_ = tongue;
+    this->cap_[0] = cap_band;
+    this->cap_[1] = cap_pom;
     lv_obj_t *page = lv_obj_get_parent(eye_l);
     for (auto &c : this->cheek_)
       c = box_(page, 0x000000);
@@ -46,6 +51,7 @@ class FaceEngine {
     for (auto &b : this->blush_)
       b = box_(page, BLUSH_COLOR);
     this->mouth_line_ = line_(page);
+    this->deco_.setup(page);
     this->ready_ = true;
   }
 
@@ -77,6 +83,7 @@ class FaceEngine {
     this->mouth_x_v_ += (e.mouth_x * this->side_ - this->mouth_x_v_) * k;
     this->blush_v_ += (e.blush - this->blush_v_) * k;
     this->radius_v_ += (e.eye_radius - this->radius_v_) * k;
+    this->drowsy_v_ += ((e.drowsy ? 1.0f : 0.0f) - this->drowsy_v_) * k;
     for (int i = 0; i < 3; i++) {
       const float target = (e.color >> (16 - 8 * i)) & 0xFF;
       this->rgb_[i] += (target - this->rgb_[i]) * k;
@@ -96,8 +103,10 @@ class FaceEngine {
     scale_r = swap ? e.eye_l : e.eye_r;
     lid_l = swap ? e.open_r : e.open_l;
     lid_r = swap ? e.open_l : e.open_r;
-    // Bogenaugen blinzeln nicht, sie sind schon fast geschlossen
-    if (e.cheek < 0.1f && this->ticks_ >= this->blink_at_) {
+    if (e.drowsy) {
+      lid_l = lid_r = drowsy_lid_(this->ticks_);
+      // Bogenaugen blinzeln nicht, sie sind schon fast geschlossen
+    } else if (e.cheek < 0.1f && this->ticks_ >= this->blink_at_) {
       lid_l = lid_r = 0.08f;
       if (this->ticks_ >= this->blink_at_ + 4)
         this->blink_at_ = this->ticks_ + 75 + (rnd >> 8) % 70;
@@ -120,6 +129,11 @@ class FaceEngine {
     this->draw_eye_(1, px + eye_dx, py - eye_dy, wr, hr);
     this->draw_blush_();
     this->draw_mouth_(mouth_w, mouth_h, mouth_x, mouth_y);
+    // Das Original blendet bei "Gute Nacht" seine Muetze ein. Hier zeichnet
+    // FaceDeco eine eigene.
+    for (lv_obj_t *o : this->cap_)
+      show_(o, false);
+    this->deco_.draw(EMOTIONS[this->emotion_].deco);
   }
 
   const char *name() const { return EMOTIONS[this->emotion_].name; }
@@ -131,6 +145,24 @@ class FaceEngine {
     int x{-9999}, y{0}, w{0}, h{0};
     bool operator!=(const Rect &o) const { return x != o.x || y != o.y || w != o.w || h != o.h; }
   };
+
+  // Lider fallen in rund 4 s zu, bleiben kurz unten und gehen traege wieder
+  // auf. Nach dem ersten Mal nur noch halb.
+  static float drowsy_lid_(uint32_t ticks) {
+    static constexpr uint32_t FALL = 120, REST = 24, RISE = 36;
+    const uint32_t t = ticks % (FALL + REST + RISE);
+    const float shut = 0.09f;
+    const bool first = ticks < FALL + REST + RISE;
+    float u, open;
+    if (t < FALL) {
+      u = 1.0f - (float) t / FALL;
+      open = first ? 0.95f : 0.50f;
+    } else {
+      u = t < FALL + REST ? 0.0f : (float) (t - FALL - REST) / RISE;
+      open = 0.50f;
+    }
+    return shut + (open - shut) * u * u * (3.0f - 2.0f * u);
+  }
 
   static lv_obj_t *box_(lv_obj_t *parent, uint32_t color) {
     lv_obj_t *o = lv_obj_create(parent);
@@ -188,7 +220,9 @@ class FaceEngine {
   }
 
   void draw_eye_(int i, int x, int y, int w, int h) {
-    const int dy = (int) lroundf(i == 0 ? -this->tilt_v_ : this->tilt_v_);
+    // Muede: das Lid kommt von oben, die Unterkante des Auges bleibt stehen
+    const float drop = this->drowsy_v_ * std::max(0.0f, w * EYE_RATIO - h) * 0.5f;
+    const int dy = (int) lroundf((i == 0 ? -this->tilt_v_ : this->tilt_v_) + drop);
     if (dy != this->last_dy_[i]) {
       this->last_dy_[i] = dy;
       lv_obj_set_style_translate_y(this->eye_[i], dy, LV_PART_MAIN);
@@ -274,10 +308,11 @@ class FaceEngine {
   uint32_t ticks_{0};
   uint32_t blink_at_{0};
   float side_{1.0f};
-  float cheek_v_{0}, tilt_v_{0}, curve_v_{0}, wave_v_{0}, mouth_x_v_{0}, blush_v_{0}, radius_v_{20};
+  float cheek_v_{0}, tilt_v_{0}, curve_v_{0}, wave_v_{0}, mouth_x_v_{0}, blush_v_{0}, radius_v_{20}, drowsy_v_{0};
   float rgb_[3]{0xCF, 0xEE, 0xFF};
 
-  lv_obj_t *eye_[2]{}, *cheek_[2]{}, *blush_[2]{};
+  lv_obj_t *eye_[2]{}, *cheek_[2]{}, *blush_[2]{}, *cap_[2]{};
+  FaceDeco deco_;
   lv_obj_t *mouth_{}, *tongue_{}, *mouth_line_{};
   lv_point_precise_t points_[MOUTH_POINTS]{};
   Rect last_cheek_[2], last_blush_[2], last_mouth_;

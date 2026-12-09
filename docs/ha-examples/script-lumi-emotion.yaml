@@ -1,0 +1,47 @@
+# lumi_xxxxxx durch den eigenen Gerätenamen ersetzen.
+#
+# Skript "Lumi Emotion" (script.lumi_emotion): Huelle um die Geraete-Aktion.
+# Einstellungen > Automationen & Szenen > Skripte > Neu > In YAML bearbeiten.
+#
+# Aufruf aus anderen Automationen:
+#   - action: script.lumi_emotion
+#     data:
+#       emotion: happy
+#       duration_s: 8
+alias: Lumi Emotion
+description: Zeigt auf Lumi eine Emotion. Dauer 0 heißt, sie bleibt bis zur nächsten Änderung.
+icon: mdi:emoticon-outline
+mode: queued
+fields:
+  emotion:
+    name: Emotion
+    required: true
+    default: happy
+    selector:
+      select:
+        options:
+          - neutral
+          - listening
+          - thinking
+          - happy
+          - confused
+          - sleepy
+          - weather_sunny
+          - weather_cloudy
+          - weather_rain
+          - weather_snow
+          - weather_fog
+  duration_s:
+    name: Dauer
+    default: 8
+    selector:
+      number:
+        min: 0
+        max: 3600
+        unit_of_measurement: s
+        mode: box
+sequence:
+  - action: esphome.lumi_xxxxxx_set_emotion
+    data:
+      emotion: "{{ emotion | default('neutral') }}"
+      duration_s: "{{ duration_s | default(8) | int(0) }}"

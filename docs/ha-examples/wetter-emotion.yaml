@@ -1,0 +1,33 @@
+# lumi_xxxxxx durch den eigenen Gerätenamen ersetzen, weather.home durch die
+# eigene Wetter-Entität.
+#
+# Wetter-Emotion fuer rund 8 Sekunden.
+#
+# script.lumi_wettervorhersage braucht das NICHT: es ruft show_weather auf, und
+# Lumi waehlt das Gesicht daraus selbst. Der Baustein ist fuer eigene Skripte
+# und Automationen, die show_weather nicht nutzen. Er gehoert in die Aktionen
+# vor die Antwort (set_conversation_response), dann laeuft die Zeit ab der
+# Antwort.
+- variables:
+    wetterlage: "{{ states('weather.home') }}"
+    wetter_emotion: >-
+      {{ {
+        'sunny': 'weather_sunny',
+        'cloudy': 'weather_cloudy',
+        'partlycloudy': 'weather_cloudy',
+        'windy': 'weather_cloudy',
+        'windy-variant': 'weather_cloudy',
+        'rainy': 'weather_rain',
+        'pouring': 'weather_rain',
+        'hail': 'weather_rain',
+        'lightning': 'weather_rain',
+        'lightning-rainy': 'weather_rain',
+        'snowy': 'weather_snow',
+        'snowy-rainy': 'weather_snow',
+        'fog': 'weather_fog'
+      }.get(wetterlage, 'happy') }}
+- action: esphome.lumi_xxxxxx_set_emotion
+  continue_on_error: true
+  data:
+    emotion: "{{ wetter_emotion }}"
+    duration_s: 8

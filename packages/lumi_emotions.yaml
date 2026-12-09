@@ -6,6 +6,12 @@ globals:
     type: int
     restore_value: false
     initial_value: "0"
+  # Gesicht zur letzten Wetterantwort, gesetzt in stage_weather (voice.yaml).
+  # 0 = keins, dann bleibt es bei Symbol und Temperatur.
+  - id: lumi_weather
+    type: int
+    restore_value: false
+    initial_value: "0"
 
 script:
   # Laeuft in jedem Takt des Gesichts, deshalb nur ein kurzes Lambda.
@@ -20,10 +26,14 @@ script:
             case ${phase_replying}:  e = lumi::TALKING;   break;
             case ${phase_error}:     e = lumi::CONFUSED;  break;
             case ${phase_result}:
-              // 4 = Gute Nacht, behaelt vorerst Schlafmuetze und Ruhegesicht
+              // 2 = Aktion erledigt, 3 = Wetter, 4 = Gute Nacht
               if (id(result_kind) == 2) e = lumi::HAPPY;
+              if (id(result_kind) == 3) e = id(lumi_weather);
+              if (id(result_kind) == 4) e = lumi::SLEEPY;
               break;
           }
+          e = lumi::state.pick(lumi::stage_of(id(voice_assistant_phase)),
+                               (lumi::EmotionId) e, millis());
           if (e != id(lumi_emotion)) {
             id(lumi_emotion) = e;
             ESP_LOGI("lumi", "Emotion: %s", lumi::EMOTIONS[e].name);

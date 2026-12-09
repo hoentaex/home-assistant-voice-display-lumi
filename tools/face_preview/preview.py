@@ -23,17 +23,25 @@ LVGL = BUILD / "managed_components/lvgl__lvgl"
 WORK = pathlib.Path.home() / ".cache/esphome-lumi/face_preview"
 W = 466
 
-# Name, Phase, result_kind, Takte zu 33 ms
+# Name, Phase, result_kind, Wetter-Emotion (Nummer in emotions.h), Takte zu 33 ms
 SCENES = [
-    ("neutral", 1, 0, 60),
-    ("listening", 2, 0, 90),
-    ("thinking", 3, 0, 80),
-    ("talking", 4, 0, 80),
-    ("happy", 5, 2, 70),
-    ("neutral", 1, 0, 50),
-    ("listening", 2, 0, 45),
-    ("confused", 11, 0, 80),
-    ("neutral", 1, 0, 60),
+    ("neutral", 1, 0, 0, 60),
+    ("listening", 2, 0, 0, 90),
+    ("thinking", 3, 0, 0, 80),
+    ("talking", 4, 0, 0, 80),
+    ("happy", 5, 2, 0, 70),
+    ("neutral", 1, 0, 0, 50),
+    ("listening", 2, 0, 0, 45),
+    ("confused", 11, 0, 0, 80),
+    ("neutral", 1, 0, 0, 45),
+    ("weather_sunny", 5, 3, 7, 110),
+    ("weather_cloudy", 5, 3, 8, 110),
+    ("weather_rain", 5, 3, 9, 110),
+    ("weather_snow", 5, 3, 10, 130),
+    ("weather_fog", 5, 3, 11, 110),
+    ("neutral", 1, 0, 0, 45),
+    ("sleepy", 5, 4, 0, 330),
+    ("neutral", 1, 0, 0, 45),
 ]
 
 
@@ -124,7 +132,7 @@ def main():
     target.mkdir(parents=True, exist_ok=True)
     build()
     raw = WORK / "frames.rgb"
-    subprocess.run([WORK / "preview", raw, *[f"{p}:{k}:{n}" for _, p, k, n in SCENES]], check=True, timeout=120)
+    subprocess.run([WORK / "preview", raw, *[f"{p}:{k}:{w}:{n}" for _, p, k, w, n in SCENES]], check=True, timeout=240)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr0",
                     "-s", f"{W}x{W}", "-r", "30", "-i", raw, "-pix_fmt", "yuv420p",
                     target / "lumi-emotionen.mp4"], check=True)
@@ -140,7 +148,7 @@ def main():
 
     # Uebersicht: je Emotion Uebergang (Takt 3, 7) und zwei spaetere Bilder
     seen, rows, start = set(), [], 0
-    for name, _, _, n in SCENES:
+    for name, _, _, _, n in SCENES:
         if name not in seen:
             seen.add(name)
             rows.append((name, [frame(start + t) for t in (3, 7, n // 2, n - 5)]))

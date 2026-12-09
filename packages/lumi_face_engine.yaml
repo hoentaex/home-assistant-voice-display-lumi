@@ -4,6 +4,7 @@
 esphome:
   includes:
     - lumi/emotions.h
+    - lumi/face_deco.h
     - lumi/face_engine.h
   on_boot:
     # Nach dem Aufbau von LVGL, vor update_ui (-100)
@@ -11,4 +12,5 @@ esphome:
       then:
         - lambda: |-
             lumi::face.setup(id(face_eye_l), id(face_eye_r), id(face_mouth),
-                             id(face_tongue));
+                             id(face_tongue), id(face_cap_band),
+                             id(face_cap_pom));

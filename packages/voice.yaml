@@ -1270,6 +1270,8 @@ script:
           id(result_unit) = einheit;
           id(result_kind) = 3;
           id(weather_shown) = true;
+          // LUMI-CUSTOM: Wettergesicht statt Symbol und Temperatur
+          id(lumi_weather) = lumi::weather_emotion(zustand.c_str());
 
           // Gegenstueck zur "ergebnis"-Zeile in on_tts_start.
           ESP_LOGI("wetter", "zustand='%s' bekannt=%d temperatur=%.1f einheit='%s'",

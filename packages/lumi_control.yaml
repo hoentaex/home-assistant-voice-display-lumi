@@ -1,0 +1,86 @@
+# LUMI-CUSTOM: Emotion aus Home Assistant setzen.
+#
+#   select.*_emotion            dauerhaft, auch ueber einen Neustart
+#   esphome.*_set_emotion       auf Zeit, duration_s = 0 wie das Select
+#
+# Wer gewinnt, regelt lumi/emotion_state.h. Beispiele: docs/ha-examples/.
+esphome:
+  includes:
+    - lumi/emotion_state.h
+
+select:
+  - platform: template
+    id: lumi_emotion_select
+    name: "Emotion"
+    icon: mdi:emoticon-outline
+    optimistic: true
+    restore_value: true
+    initial_option: neutral
+    # Namen wie in lumi/emotions.h. "talking" fehlt, das gehoert zur Antwort.
+    # Neue hinten anhaengen: gespeichert wird die Nummer, nicht der Name.
+    options:
+      - neutral
+      - listening
+      - thinking
+      - happy
+      - confused
+      - sleepy
+      - weather_sunny
+      - weather_cloudy
+      - weather_rain
+      - weather_snow
+      - weather_fog
+    on_value:
+      - script.execute:
+          id: lumi_set_emotion
+          emotion: !lambda return std::string(x.c_str());
+          seconds: 0
+
+api:
+  actions:
+    - action: set_emotion
+      variables:
+        emotion: string
+        duration_s: int
+      then:
+        - if:
+            condition:
+              lambda: return duration_s > 0;
+            then:
+              - script.execute:
+                  id: lumi_set_emotion
+                  emotion: !lambda return std::string(emotion.c_str());
+                  seconds: !lambda return duration_s;
+            else:
+              # Ueber das Select, damit Home Assistant den Stand kennt
+              - select.set:
+                  id: lumi_emotion_select
+                  option: !lambda return std::string(emotion.c_str());
+
+script:
+  - id: lumi_set_emotion
+    mode: queued
+    parameters:
+      emotion: string
+      seconds: int
+    then:
+      - lambda: |-
+          const int e = lumi::emotion_by_name(emotion.c_str());
+          if (e < 0) {
+            ESP_LOGW("lumi", "Unbekannte Emotion: '%s'", emotion.c_str());
+            return;
+          }
+          const lumi::Stage stage = lumi::stage_of(id(voice_assistant_phase));
+          lumi::state.set((lumi::EmotionId) e, seconds, stage, millis());
+          ESP_LOGI("lumi", "Aus Home Assistant: %s, %d s", emotion.c_str(), seconds);
+          // Beim Start setzt das Select seinen alten Wert, da steht LVGL noch nicht
+          if (!id(boot_done) || id(sel_standby_page).active_index().value_or(0) != 2)
+            return;
+          if (stage == lumi::Stage::REPLY) {
+            // Die Antwort liegt vielleicht schon auf page_main
+            id(wake_display).execute();
+          } else if (seconds > 0 && id(voice_assistant_phase) == ${phase_idle}) {
+            // Auf Zeit heisst: jetzt ansehen. Weckt das Display wie ein Tippen.
+            // Eine dauerhafte Emotion laesst es dunkel.
+            id(update_ui).execute();
+          }

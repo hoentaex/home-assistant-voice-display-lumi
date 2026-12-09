@@ -1,0 +1,21 @@
+# lumi_xxxxxx durch den eigenen Gerätenamen ersetzen.
+#
+# Gegenstueck zu gute-nacht-sleepy.yaml: weckt Lumi morgens wieder auf.
+# Ohne diese Automation bliebe das muede Gesicht auch tagsueber.
+# Die Uhrzeit nach Bedarf anpassen.
+alias: Lumi – Guten Morgen
+description: Beendet morgens das müde Gesicht.
+mode: single
+triggers:
+  - trigger: time
+    at: "06:30:00"
+conditions:
+  - condition: state
+    entity_id: select.lumi_xxxxxx_emotion
+    state: sleepy
+actions:
+  - action: select.select_option
+    target:
+      entity_id: select.lumi_xxxxxx_emotion
+    data:
+      option: neutral

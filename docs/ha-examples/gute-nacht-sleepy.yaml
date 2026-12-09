@@ -1,0 +1,18 @@
+# lumi_xxxxxx durch den eigenen Gerätenamen ersetzen.
+#
+# Ergaenzung fuer automation.lumi_gute_nacht: dieser Block kommt in die
+# Aktionen, VOR set_conversation_response. Lumi ist dann schon in der Antwort
+# muede und bleibt es bis zum Morgen (guten-morgen-neutral.yaml).
+#
+# Die Uhrzeit passt zu den Gute-Nacht-Saetzen der Automation. Vor 22 Uhr
+# wuenscht sie nur einen schoenen Abend, dann bleibt Lumi wach.
+- if:
+    - condition: time
+      after: "22:00:00"
+      before: "05:00:00"
+  then:
+    - action: esphome.lumi_xxxxxx_set_emotion
+      continue_on_error: true
+      data:
+        emotion: sleepy
+        duration_s: 0
