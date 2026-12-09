@@ -1,0 +1,14 @@
+# LUMI-CUSTOM: bindet die Emotions-Engine (lumi/*.h) ein.
+#
+# Die Einhaengepunkte selbst stehen im Takt des Gesichts in packages/ui.yaml.
+esphome:
+  includes:
+    - lumi/emotions.h
+    - lumi/face_engine.h
+  on_boot:
+    # Nach dem Aufbau von LVGL, vor update_ui (-100)
+    - priority: -90
+      then:
+        - lambda: |-
+            lumi::face.setup(id(face_eye_l), id(face_eye_r), id(face_mouth),
+                             id(face_tongue));

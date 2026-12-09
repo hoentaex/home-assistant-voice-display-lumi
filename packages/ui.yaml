@@ -1546,6 +1546,10 @@ script:
                   && (id(voice_assistant_phase) == ${phase_listening}
                       || id(voice_assistant_phase) == ${phase_thinking}
                       || id(voice_assistant_phase) == ${phase_replying}
+                      // LUMI-CUSTOM: Fehler zeigt das verwirrte Gesicht, nur
+                      // "Home Assistant nicht erreichbar" behaelt sein Icon
+                      || (id(voice_assistant_phase) == ${phase_error}
+                          && id(error_kind) != 2)
                       || (id(voice_assistant_phase) == ${phase_result}
                           && (id(result_kind) == 2 || id(result_kind) == 4)));
           then:
@@ -2195,7 +2199,8 @@ interval:
                 // herzhaftes Lachen bekommt mit 30 Takten (~1 s) etwas mehr
                 // Zeit als das kurze Grinsen.
                 static const uint8_t QUIRK_DAUER[Q_ANZAHL + 1] = {
-                  0, 20, 16, 20, 20, 36, 24, 28, 8, 27, 24, 24, 30
+                  0, 20, 16, 20, 20, 36, 24, 28, 8, 27, 24, 24, 30,
+                  30  // LUMI-CUSTOM: fehlte, das Lachen war nie zu sehen
                 };
 
                 // --- Zustand ueber die Takte hinweg ---
@@ -2504,8 +2509,15 @@ interval:
                   }
                 }
 
+                // LUMI-CUSTOM: aktive Emotion ersetzt die Zielwerte
+                id(lumi_pick_emotion).execute();
+                lumi::face.targets(id(lumi_emotion), esphome::random_uint32(),
+                                   tx, ty, tsl, tsr, tlidl, tlidr, tmw, tmh,
+                                   tmdy, m_radius, zunge, quirk);
+
                 // --- Einlauf ---
-                const float k = 0.14f;
+                // LUMI-CUSTOM: Emotionen etwas zuegiger (war fest 0.14f)
+                const float k = id(lumi_emotion) ? 0.20f : 0.14f;
                 ex += (tx - ex) * k;
                 ey += (ty - ey) * k;
                 esl += (tsl - esl) * k;
@@ -2588,3 +2600,7 @@ interval:
                   else
                     lv_obj_add_flag(id(face_tongue), LV_OBJ_FLAG_HIDDEN);
                 }
+
+                // LUMI-CUSTOM: Bogenaugen, Neigung, Mundform, Farbe
+                lumi::face.draw(px, py, ${face_eye_dx}, ${face_eye_dy}, awl, ahl,
+                                awr, ahr, mundw, mundh, jitx, mundy);

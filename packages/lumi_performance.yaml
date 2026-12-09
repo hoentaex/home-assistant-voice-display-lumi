@@ -1,0 +1,11 @@
+# LUMI-CUSTOM: groesserer CPU-Cache fuer die Aktivierungswort-Erkennung.
+#
+# Mit den ESP-IDF-Standardwerten (16 kB Befehle, 32 kB Daten) kam die Erkennung
+# nicht immer hinterher: "Not enough free bytes in ring buffer" im Log, rund
+# 2 x je Sekunde bei sichtbarem Gesicht. Kostet rund 48 kB internes RAM.
+esp32:
+  framework:
+    sdkconfig_options:
+      CONFIG_ESP32S3_INSTRUCTION_CACHE_32KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"

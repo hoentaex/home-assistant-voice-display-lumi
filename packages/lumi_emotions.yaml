@@ -1,0 +1,63 @@
+# LUMI-CUSTOM: welche Emotion zu welchem Zustand gehoert.
+#
+# Die Parametersaetze stehen in lumi/emotions.h.
+globals:
+  - id: lumi_emotion
+    type: int
+    restore_value: false
+    initial_value: "0"
+
+script:
+  # Laeuft in jedem Takt des Gesichts, deshalb nur ein kurzes Lambda.
+  - id: lumi_pick_emotion
+    mode: restart
+    then:
+      - lambda: |-
+          int e = lumi::NEUTRAL;
+          switch (id(voice_assistant_phase)) {
+            case ${phase_listening}: e = lumi::LISTENING; break;
+            case ${phase_thinking}:  e = lumi::THINKING;  break;
+            case ${phase_replying}:  e = lumi::TALKING;   break;
+            case ${phase_error}:     e = lumi::CONFUSED;  break;
+            case ${phase_result}:
+              // 4 = Gute Nacht, behaelt vorerst Schlafmuetze und Ruhegesicht
+              if (id(result_kind) == 2) e = lumi::HAPPY;
+              break;
+          }
+          if (e != id(lumi_emotion)) {
+            id(lumi_emotion) = e;
+            ESP_LOGI("lumi", "Emotion: %s", lumi::EMOTIONS[e].name);
+          }
+
+# Bildrate des Gesichts fuer die Messung, nur im Log. Gezaehlt werden die
+# Takte der Animation, Soll sind rund 30 je Sekunde.
+interval:
+  - interval: ${face_step_time}
+    then:
+      - if:
+          condition:
+            lvgl.page.is_showing: page_face
+          then:
+            - lambda: |-
+                static uint32_t start = 0, last = 0, gap = 0;
+                static uint16_t n = 0;
+                static const char *name = nullptr;
+                const uint32_t now = millis();
+                const bool pause = now - last > 1000;  // Seite war nicht vorne
+                // Jede Emotion fuer sich zaehlen, lange alle 90 Takte
+                if (name != lumi::face.name() || pause || n >= 90) {
+                  if (n > 10)
+                    ESP_LOGI("lumi", "%s: %.1f Takte/s, laengste Luecke %u ms",
+                             name, n * 1000.0f / (last - start), (unsigned) gap);
+                  // Ohne Pause ab dem letzten Takt weiterzaehlen
+                  start = pause ? now : last;
+                  if (pause) last = now;
+                  n = 0;
+                  gap = 0;
+                  name = lumi::face.name();
+                }
+                if (now != last) {
+                  gap = std::max(gap, now - last);
+                  last = now;
+                  n++;
+                }
