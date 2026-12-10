@@ -1,0 +1,39 @@
+# Liest auf "Was gibt es Neues?" ein fertiges Tages-Briefing vor, ohne
+# Sprachmodell. Braucht ein Skript script.lumi_nachrichten, das "art" liefert:
+#   briefing   mit "zusammenfassung" (wird direkt vorgelesen)
+#   fehler     mit "hinweis"         (wird direkt vorgelesen)
+#   meldungen  Rohdaten, die fasst das Sprachmodell zusammen
+# conversation.mein_sprachmodell durch den eigenen Agenten ersetzen.
+#
+# Fragen mit Thema ("... Neues bei Apple") passen nicht und gehen wie bisher an
+# das Sprachmodell.
+alias: Lumi – Nachrichten
+description: >-
+  Sprachbefehl für Lumi: "Was gibt es Neues?" ohne Thema. Liest das fertige
+  Tages-Briefing aus script.lumi_nachrichten vor.
+mode: single
+triggers:
+  - trigger: conversation
+    command:
+      - "was (gibt es|gibts|gibt's) [denn ][heute ](neues|neue nachrichten)"
+      - "(gibt es|gibts|gibt's) [heute ](neuigkeiten|nachrichten|neue nachrichten|was neues|etwas neues)"
+      - "(lies|lese) [mir ][bitte ](die|meine) nachrichten vor"
+conditions: []
+actions:
+  - action: script.lumi_nachrichten
+    data: {}
+    response_variable: news
+  - if:
+      - condition: template
+        value_template: "{{ news.art == 'meldungen' }}"
+    then:
+      - action: conversation.process
+        data:
+          agent_id: conversation.mein_sprachmodell
+          text: "{{ trigger.sentence }}"
+        response_variable: modell
+      - set_conversation_response: "{{ modell.response.speech.plain.speech }}"
+    else:
+      - set_conversation_response: >-
+          {{ news.zusammenfassung | default(news.hinweis, true)
+             | default('Ich habe gerade keine Nachrichten.', true) }}

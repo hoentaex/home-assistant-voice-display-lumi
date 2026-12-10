@@ -1,15 +1,20 @@
 # lumi_xxxxxx durch den eigenen Gerätenamen ersetzen.
 #
-# Ergaenzung fuer automation.lumi_gute_nacht: dieser Block kommt in die
+# Ergaenzung fuer automation.lumi_gute_nacht: diese zwei Bloecke kommen in die
 # Aktionen, VOR set_conversation_response. Lumi ist dann schon in der Antwort
 # muede und bleibt es bis zum Morgen (guten-morgen-neutral.yaml).
 #
-# Die Uhrzeit passt zu den Gute-Nacht-Saetzen der Automation. Vor 22 Uhr
-# wuenscht sie nur einen schoenen Abend, dann bleibt Lumi wach.
+# Schlafenszeit ist, wenn der Satz vom Schlafen handelt (auch um 19 Uhr, fuer
+# Kinder) oder wenn es zwischen 22 und 5 Uhr ist. Bei "Es ist dunkel" am Abend
+# bleibt Lumi wach. "schlafenszeit" taugt auch fuer die Wahl der Antwort.
+- variables:
+    schlafenszeit: >-
+      {% set satz = trigger.sentence | default('', true) | lower %}
+      {{ 'nacht' in satz or 'schlafen' in satz or 'bett' in satz
+         or now().hour >= 22 or now().hour < 5 }}
 - if:
-    - condition: time
-      after: "22:00:00"
-      before: "05:00:00"
+    - condition: template
+      value_template: "{{ schlafenszeit }}"
   then:
     - action: esphome.lumi_xxxxxx_set_emotion
       continue_on_error: true
