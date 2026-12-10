@@ -1,0 +1,126 @@
+# Wettervorhersage fuer einen Tag, als fertiger Satz und als Einzelwerte.
+#
+# Ersetzt das Blueprint "Freie Wetterfragen". Aufgerufen wird es von der
+# Automation in wetter-lokal-automation.yaml und weiterhin vom Sprachmodell.
+# lumi_xxxxxx und weather.home durch die eigenen Namen ersetzen.
+#
+# Warum Stundenwerte: Bei manchen Wetterdiensten (z. B. PirateWeather) gehoert
+# "templow" zur folgenden Nacht und kann ueber dem Hoechstwert liegen.
+alias: Lumi Wettervorhersage
+description: >-
+  Liefert die Vorhersage nur für zu Hause. Nie aufrufen, wenn nach einem anderen
+  Ort gefragt wird. Für heute, morgen, übermorgen, einen Wochentag oder ein
+  Datum: Wetterlage, Tiefst- und Höchsttemperatur, Regenwahrscheinlichkeit und in
+  "antwort" einen fertigen Satz. Immer verwenden, wenn nach dem Wetter, nach
+  Regen, Jacke, Schirm oder Temperaturen an einem bestimmten Tag gefragt wird.
+mode: parallel
+fields:
+  tag:
+    name: Tag
+    description: "'heute', 'morgen', 'übermorgen', ein Wochentag oder ein Datum (YYYY-MM-DD)"
+    example: morgen
+    required: true
+    selector:
+      text: {}
+variables:
+  wetter_entity: weather.home
+sequence:
+  - action: weather.get_forecasts
+    target:
+      entity_id: "{{ wetter_entity }}"
+    data:
+      type: daily
+    response_variable: taeglich
+  - action: weather.get_forecasts
+    target:
+      entity_id: "{{ wetter_entity }}"
+    data:
+      type: hourly
+    response_variable: stuendlich
+  - variables:
+      datum: >-
+        {% set t = tag | default('heute', true) | string | lower | trim %}
+        {% set wochentage = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'] %}
+        {% set fest = {'heute': 0, 'morgen': 1, 'übermorgen': 2, 'uebermorgen': 2} %}
+        {% if t in fest %}{{ (now() + timedelta(days=fest[t])).date() }}
+        {% elif t in wochentage %}{{ (now() + timedelta(days=(wochentage.index(t) - now().weekday()) % 7)).date() }}
+        {% else %}{{ t[:10] }}{% endif %}
+      ist_heute: "{{ datum | string == now().date() | string }}"
+      # Ab 6 Uhr, damit die Nacht davor nicht mitzaehlt. Heute: ab jetzt.
+      # Die Wetterlage ist die haeufigste dieser Stunden.
+      werte: >-
+        {% set ns = namespace(tag={}, temp=[], regen=[], lage=[]) %}
+        {% for e in taeglich[wetter_entity].forecast
+           if (as_datetime(e.datetime) | as_local).date() | string == datum | string %}
+          {% set ns.tag = e %}
+        {% endfor %}
+        {% for e in stuendlich[wetter_entity].forecast %}
+          {% set zeit = as_datetime(e.datetime) | as_local %}
+          {% if zeit.date() | string == datum | string and zeit.hour >= 6 %}
+            {% set ns.temp = ns.temp + [e.temperature | float(0)] %}
+            {% set ns.regen = ns.regen + [e.precipitation_probability | default(0, true) | int(0)] %}
+            {% set klar = e.condition == 'clear-night' and (not ist_heute or now().hour < 16) %}
+            {% set ns.lage = ns.lage + ['sunny' if klar else e.condition] %}
+          {% endif %}
+        {% endfor %}
+        {% set voll = ns.temp | length >= 12 or (ist_heute and ns.temp | length > 0) %}
+        {% if not voll and ns.tag %}
+          {% set hoch = ns.tag.temperature | float(0) %}
+          {% set ns.temp = [hoch, ns.tag.templow | default(hoch, true) | float(hoch)] %}
+          {% set ns.regen = [ns.tag.precipitation_probability | default(0, true) | int(0)] %}
+        {% endif %}
+        {% set haeufig = namespace(lage=ns.tag.condition | default('cloudy', true), n=0) %}
+        {% if voll %}
+          {% for l in ns.lage | unique %}
+            {% set n = ns.lage | select('eq', l) | list | length %}
+            {% if n > haeufig.n %}{% set haeufig.lage = l %}{% set haeufig.n = n %}{% endif %}
+          {% endfor %}
+        {% endif %}
+        {{ {'ok': (voll or ns.tag | length > 0),
+            'lage': haeufig.lage,
+            'min': (ns.temp or [0]) | min | round(1),
+            'max': (ns.temp or [0]) | max | round(1),
+            'regen': (ns.regen or [0]) | max} }}
+  - if:
+      - condition: template
+        value_template: "{{ not werte.ok }}"
+    then:
+      - variables:
+          ergebnis:
+            antwort: Für diesen Tag habe ich noch keine Vorhersage.
+      - stop: Keine Vorhersage
+        response_variable: ergebnis
+  - variables:
+      antwort: >-
+        {% set lagen = {'clear-night': 'klar', 'cloudy': 'bewölkt', 'exceptional': 'ungewöhnlich',
+          'fog': 'neblig', 'hail': 'hagelig', 'lightning': 'gewittrig',
+          'lightning-rainy': 'gewittrig mit Regen', 'partlycloudy': 'teilweise bewölkt',
+          'pouring': 'sehr regnerisch', 'rainy': 'regnerisch', 'snowy': 'verschneit',
+          'snowy-rainy': 'nass mit Schneeregen', 'sunny': 'sonnig', 'windy': 'windig',
+          'windy-variant': 'windig und bewölkt'} %}
+        {% set tage = ['Am Montag', 'Am Dienstag', 'Am Mittwoch', 'Am Donnerstag', 'Am Freitag', 'Am Samstag', 'Am Sonntag'] %}
+        {% set abstand = (as_datetime(datum | string).date() - now().date()).days %}
+        {% set wann = ['Heute', 'Morgen', 'Übermorgen'][abstand] if 0 <= abstand <= 2
+          else tage[as_datetime(datum | string).weekday()] %}
+        {% set tief = werte.min | round(0) | int %}
+        {% set hoch = werte.max | round(0) | int %}
+        {% set a = ('minus ' if tief < 0 else '') ~ tief | abs %}
+        {% set b = ('minus ' if hoch < 0 else '') ~ hoch | abs %}
+        {{ wann }} wird es {{ lagen.get(werte.lage, 'wechselhaft') }} bei
+        {{ a if tief == hoch else a ~ ' bis ' ~ b }} Grad.
+        {%- if werte.regen >= 30 %} Die Regenwahrscheinlichkeit liegt bei {{ werte.regen }} Prozent.{% endif %}
+      ergebnis:
+        antwort: "{{ antwort }}"
+        zustand: "{{ werte.lage }}"
+        temperatur_min: "{{ werte.min }}"
+        temperatur_max: "{{ werte.max }}"
+        regenwahrscheinlichkeit_prozent: "{{ werte.regen }}"
+  # Lumi waehlt daraus das Wettergesicht. Ohne Lumi kommt trotzdem die Antwort.
+  - action: esphome.lumi_xxxxxx_show_weather
+    continue_on_error: true
+    data:
+      condition: "{{ werte.lage }}"
+      temperature: "{{ werte.max }}"
+      unit: "{{ state_attr(wetter_entity, 'temperature_unit') or '°C' }}"
+  - stop: Vorhersage geliefert
+    response_variable: ergebnis

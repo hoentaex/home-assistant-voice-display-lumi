@@ -1,0 +1,44 @@
+# Beantwortet Wetterfragen direkt in Home Assistant, ohne Sprachmodell.
+# Braucht script.lumi_wettervorhersage aus wetter-lokal-skript.yaml.
+#
+# Bewusst ohne freie Platzhalter: "Wie wird das Wetter in Berlin" passt nicht
+# und geht weiter an das Sprachmodell.
+alias: Lumi – Wetter
+description: >-
+  Sprachbefehl für Lumi: Wetter, Temperatur, Regen und Schirm für heute, morgen,
+  übermorgen oder einen Wochentag. Antwortet lokal über script.lumi_wettervorhersage.
+mode: parallel
+triggers:
+  - trigger: conversation
+    id: wetter
+    command:
+      - "wie (wird|ist) [denn ]das wetter[ (heute|morgen|übermorgen|am montag|am dienstag|am mittwoch|am donnerstag|am freitag|am samstag|am sonntag)]"
+      - "wie (wird|ist) (heute|morgen|übermorgen|am montag|am dienstag|am mittwoch|am donnerstag|am freitag|am samstag|am sonntag) das wetter"
+      - "wie (warm|kalt) (wird|ist) es (heute|morgen|übermorgen|am montag|am dienstag|am mittwoch|am donnerstag|am freitag|am samstag|am sonntag)"
+  - trigger: conversation
+    id: regen
+    command:
+      - "(brauche|brauch|brauchen) (ich|wir) [(heute|morgen|übermorgen|am montag|am dienstag|am mittwoch|am donnerstag|am freitag|am samstag|am sonntag) ](einen|den|nen) (schirm|regenschirm)"
+      - "regnet es (heute|morgen|übermorgen|am montag|am dienstag|am mittwoch|am donnerstag|am freitag|am samstag|am sonntag)"
+      - "wird es (heute|morgen|übermorgen|am montag|am dienstag|am mittwoch|am donnerstag|am freitag|am samstag|am sonntag) regnen"
+conditions: []
+actions:
+  - variables:
+      tag: >-
+        {% set satz = trigger.sentence | lower %}
+        {% set ns = namespace(tag='heute') %}
+        {% for t in ['morgen', 'übermorgen', 'montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'] if t in satz %}
+          {% set ns.tag = t %}
+        {% endfor %}
+        {{ ns.tag }}
+  - action: script.lumi_wettervorhersage
+    data:
+      tag: "{{ tag }}"
+    response_variable: wetter
+  - set_conversation_response: >-
+      {% set regen = wetter.regenwahrscheinlichkeit_prozent | default(none) %}
+      {% if trigger.id == 'regen' and regen is not none -%}
+        {% if regen | int(0) >= 60 %}Ja, nimm besser einen Schirm mit.
+        {%- elif regen | int(0) >= 30 %}Vielleicht, ein Schirm kann nicht schaden.
+        {%- else %}Nein, wahrscheinlich bleibt es trocken.{% endif %}
+      {%- endif %} {{ wetter.antwort }}
