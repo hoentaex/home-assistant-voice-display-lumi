@@ -81,7 +81,9 @@ data:
   duration_s: 0
 ```
 
-**Through the select entity**, for example back to the idle face in the morning:
+**Through the select entity**, for example back to the idle face in the morning.
+Depending on your settings, Home Assistant puts the area in front of the entity
+name:
 
 ```yaml
 action: select.select_option

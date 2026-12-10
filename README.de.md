@@ -82,7 +82,8 @@ data:
   duration_s: 0
 ```
 
-**Über die Auswahl**, zum Beispiel morgens zurück zum Ruhegesicht:
+**Über die Auswahl**, zum Beispiel morgens zurück zum Ruhegesicht. Je nach
+Einstellung setzt Home Assistant den Raum vor den Namen der Entität:
 
 ```yaml
 action: select.select_option
