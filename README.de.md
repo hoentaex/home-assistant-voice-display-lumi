@@ -10,6 +10,126 @@ blinkenden LED-Rings zeigt Lumi auf dem Display, was gerade passiert —
 zuhören, nachdenken, antworten —, wahlweise mit einem kleinen animierten
 Gesicht.
 
+<!-- LUMI-CUSTOM: Anfang -->
+> [!NOTE]
+> **Privates Projekt.** Dies ist ein persönlicher Fork von
+> [mohoel/home-assistant-voice-display](https://github.com/mohoel/home-assistant-voice-display).
+> Er wird nur im Rahmen der eigenen, persönlichen Erfordernisse angepasst. Es
+> gibt keinen Support, keine fertigen Firmware-Downloads und keine Zusage, dass
+> etwas auf anderen Geräten funktioniert. Wer Lumi einfach nutzen möchte, nimmt
+> am besten das Original.
+
+## Was dieser Fork anders macht
+
+- **Gesichter mit Emotionen**, passend zu Gespräch und Wetter
+- **Steuerung aus Home Assistant:** jedes Gesicht lässt sich auf Zeit oder
+  dauerhaft setzen
+- **Zuverlässigere Aktivierungswörter** durch einen größeren CPU-Cache
+- **Keine automatischen Updates** aus den Original-Releases
+
+Der Web-Installer und die Update-Hinweise weiter unten gehören zum Original.
+Dieser Fork wird selbst kompiliert, die Anleitung steht in
+[docs/LUMI-CUSTOM.md](docs/LUMI-CUSTOM.md).
+
+### Die Gesichter
+
+Sie erscheinen, wenn **Standby Page** auf **Face** steht. Die Bilder stammen aus
+der Vorschau, die denselben Code zeichnet wie das Gerät.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/faces/neutral.png" width="150" alt="Ruhe"><br><code>neutral</code><br>Ruhe</td>
+    <td align="center"><img src="docs/faces/listening.png" width="150" alt="hört zu"><br><code>listening</code><br>hört zu</td>
+    <td align="center"><img src="docs/faces/thinking.png" width="150" alt="denkt nach"><br><code>thinking</code><br>denkt nach</td>
+    <td align="center"><img src="docs/faces/talking.png" width="150" alt="antwortet"><br><code>talking</code><br>antwortet</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/faces/happy.png" width="150" alt="Aktion erledigt"><br><code>happy</code><br>Aktion erledigt</td>
+    <td align="center"><img src="docs/faces/confused.png" width="150" alt="nicht verstanden"><br><code>confused</code><br>nicht verstanden</td>
+    <td align="center"><img src="docs/faces/sleepy.png" width="150" alt="müde"><br><code>sleepy</code><br>müde</td>
+    <td align="center"><img src="docs/faces/weather_sunny.png" width="150" alt="Sonne"><br><code>weather_sunny</code><br>Sonne</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/faces/weather_cloudy.png" width="150" alt="Wolken"><br><code>weather_cloudy</code><br>Wolken</td>
+    <td align="center"><img src="docs/faces/weather_rain.png" width="150" alt="Regen und Gewitter"><br><code>weather_rain</code><br>Regen und Gewitter</td>
+    <td align="center"><img src="docs/faces/weather_snow.png" width="150" alt="Schnee"><br><code>weather_snow</code><br>Schnee</td>
+    <td align="center"><img src="docs/faces/weather_fog.png" width="150" alt="Nebel"><br><code>weather_fog</code><br>Nebel</td>
+  </tr>
+</table>
+
+### Gesichter aus Home Assistant aufrufen
+
+`lumi_xxxxxx` steht für den eigenen Gerätenamen. Er ist unter
+*Entwicklerwerkzeuge → Aktionen* mit der Suche nach `set_emotion` zu finden.
+
+**Auf Zeit:** acht Sekunden fröhlich, danach wieder das dauerhafte Gesicht. Das
+weckt auch das Display.
+
+```yaml
+action: esphome.lumi_xxxxxx_set_emotion
+data:
+  emotion: happy
+  duration_s: 8
+```
+
+**Dauerhaft:** müde, bis etwas anderes gesetzt wird. Nach einem Gespräch kehrt
+Lumi zu diesem Gesicht zurück.
+
+```yaml
+action: esphome.lumi_xxxxxx_set_emotion
+data:
+  emotion: sleepy
+  duration_s: 0
+```
+
+**Über die Auswahl**, zum Beispiel morgens zurück zum Ruhegesicht:
+
+```yaml
+action: select.select_option
+target:
+  entity_id: select.lumi_xxxxxx_emotion
+data:
+  option: neutral
+```
+
+**Wetter:** `show_weather` in einem Skript aufrufen, das eine Sprachfrage
+beantwortet. Lumi wählt das Gesicht dann selbst aus der Wetterlage und zeigt es
+zur Antwort.
+
+```yaml
+action: esphome.lumi_xxxxxx_show_weather
+data:
+  condition: snowy
+  temperature: -2.5
+  unit: "°C"
+```
+
+**Als Automation:** Lumi freut sich, wenn die Haustür aufgeht.
+
+```yaml
+alias: Lumi freut sich
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.haustuer
+    from: "off"
+    to: "on"
+actions:
+  - action: esphome.lumi_xxxxxx_set_emotion
+    data:
+      emotion: happy
+      duration_s: 10
+```
+
+Für `emotion` sind alle Namen aus der Tabelle erlaubt. `talking` geht nur auf
+Zeit. Hört Lumi gerade zu oder denkt nach, hat das Gesicht dafür Vorrang.
+Weitere Vorlagen, etwa für „Gute Nacht“, liegen in
+[docs/ha-examples](docs/ha-examples).
+
+---
+
+*Ab hier folgt die Beschreibung des Originals.*
+<!-- LUMI-CUSTOM: Ende -->
+
 ## Inhaltsverzeichnis
 
 - [Kennenlernen](#kennenlernen)

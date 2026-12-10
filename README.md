@@ -11,6 +11,123 @@ replying — optionally with a small animated face.
 
 <img width="4032" height="3024" alt="IMG_6913" src="https://github.com/user-attachments/assets/01953505-16d6-4f89-a1f1-64327d13944e" />
 
+<!-- LUMI-CUSTOM: start -->
+> [!NOTE]
+> **Private project.** This is a personal fork of
+> [mohoel/home-assistant-voice-display](https://github.com/mohoel/home-assistant-voice-display).
+> It is only adapted to my own personal needs. There is no support, there are
+> no ready-made firmware downloads, and nothing is guaranteed to work on other
+> devices. If you simply want to use Lumi, the original is the better choice.
+
+## What this fork does differently
+
+- **Faces with emotions** that match the conversation and the weather
+- **Control from Home Assistant:** set any face for a while or permanently
+- **More reliable wake words** thanks to a larger CPU cache
+- **No automatic updates** from the original releases
+
+The web installer and the update notes further down belong to the original.
+This fork has to be compiled yourself, see
+[docs/LUMI-CUSTOM.md](docs/LUMI-CUSTOM.md) (German).
+
+### The faces
+
+They appear when **Standby Page** is set to **Face**. The pictures come from the
+preview tool, which runs the same drawing code as the device.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/faces/neutral.png" width="150" alt="idle"><br><code>neutral</code><br>idle</td>
+    <td align="center"><img src="docs/faces/listening.png" width="150" alt="listening"><br><code>listening</code><br>listening</td>
+    <td align="center"><img src="docs/faces/thinking.png" width="150" alt="thinking"><br><code>thinking</code><br>thinking</td>
+    <td align="center"><img src="docs/faces/talking.png" width="150" alt="replying"><br><code>talking</code><br>replying</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/faces/happy.png" width="150" alt="action done"><br><code>happy</code><br>action done</td>
+    <td align="center"><img src="docs/faces/confused.png" width="150" alt="not understood"><br><code>confused</code><br>not understood</td>
+    <td align="center"><img src="docs/faces/sleepy.png" width="150" alt="sleepy"><br><code>sleepy</code><br>sleepy</td>
+    <td align="center"><img src="docs/faces/weather_sunny.png" width="150" alt="sunny"><br><code>weather_sunny</code><br>sunny</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/faces/weather_cloudy.png" width="150" alt="cloudy"><br><code>weather_cloudy</code><br>cloudy</td>
+    <td align="center"><img src="docs/faces/weather_rain.png" width="150" alt="rain and thunderstorm"><br><code>weather_rain</code><br>rain and thunderstorm</td>
+    <td align="center"><img src="docs/faces/weather_snow.png" width="150" alt="snow"><br><code>weather_snow</code><br>snow</td>
+    <td align="center"><img src="docs/faces/weather_fog.png" width="150" alt="fog"><br><code>weather_fog</code><br>fog</td>
+  </tr>
+</table>
+
+### Showing a face from Home Assistant
+
+`lumi_xxxxxx` stands for your own device name. Search for `set_emotion` under
+*Developer tools → Actions* to find it.
+
+**For a while:** happy for eight seconds, then back to the permanent face. This
+also wakes the display.
+
+```yaml
+action: esphome.lumi_xxxxxx_set_emotion
+data:
+  emotion: happy
+  duration_s: 8
+```
+
+**Permanently:** sleepy until something else is set. Lumi returns to this face
+after a conversation.
+
+```yaml
+action: esphome.lumi_xxxxxx_set_emotion
+data:
+  emotion: sleepy
+  duration_s: 0
+```
+
+**Through the select entity**, for example back to the idle face in the morning:
+
+```yaml
+action: select.select_option
+target:
+  entity_id: select.lumi_xxxxxx_emotion
+data:
+  option: neutral
+```
+
+**Weather:** call `show_weather` in a script that answers a voice request. Lumi
+then picks the face from the condition and shows it with the reply.
+
+```yaml
+action: esphome.lumi_xxxxxx_show_weather
+data:
+  condition: snowy
+  temperature: -2.5
+  unit: "°C"
+```
+
+**As an automation:** Lumi is happy when the front door opens.
+
+```yaml
+alias: Lumi is happy
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.front_door
+    from: "off"
+    to: "on"
+actions:
+  - action: esphome.lumi_xxxxxx_set_emotion
+    data:
+      emotion: happy
+      duration_s: 10
+```
+
+`emotion` accepts every name in the table. `talking` only works for a limited
+time. While Lumi is listening or thinking, the face for that takes priority.
+More templates, such as one for "good night", are in
+[docs/ha-examples](docs/ha-examples) (German comments).
+
+---
+
+*The description of the original starts here.*
+<!-- LUMI-CUSTOM: end -->
+
 ## Table of Contents
 
 - [Getting to Know Lumi](#getting-to-know-lumi)

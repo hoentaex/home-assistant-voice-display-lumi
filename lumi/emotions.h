@@ -66,12 +66,12 @@ static const Emotion EMOTIONS[EMOTION_COUNT] = {
   {"talking",   0xFFE39A, 1.04f, 1.04f, 0.74f, 0.74f, 36,  0.30f,   0,     0,    0,   110,  18,   0,   0,    0,   0.7f,  0,   3,   2,    60, false, true},
   {"happy",     0xFFE39A, 1.10f, 1.10f, 0.62f, 0.62f, 44,  0.52f,   0,     0,    0,   136,  18,   0,  34,    0,   1.0f,  0,   6,   0,    40, false, false},
   {"confused",  0xCBB2FF, 1.12f, 0.74f, 1.00f, 0.80f, 28,  0.00f,  10,     0,    9,    118, 16,   0,   0,   10,   0.0f,  5,   0,   3,    48, true,  false},
-  {"sleepy",    0xA9B4FF, 0.90f, 0.90f, 1.00f, 1.00f, 30,  0.00f,   0,    28,    0,    44,  14,   0,   7,    0,   0.6f,  0,   3,   0,   150, false, false, true, DECO_NIGHT},
+  {"sleepy",    0xA9B4FF, 0.90f, 0.90f, 1.00f, 1.00f, 30,  0.00f,   0,    28,    0,    44,  14,   0,   7,    0,   0.6f,  0,   0,   0,   150, false, false, true, DECO_NIGHT},
   {"weather_sunny",  0xFFE39A, 0.96f, 0.96f, 0.66f, 0.66f, 42, 0.50f, -20, 28, 0, 136,  18,   0,  32,    0,   1.0f,  0,   4,   0,    60, false, false, false, DECO_SUN},
   {"weather_cloudy", 0xCFEEFF, 0.90f, 0.90f, 0.92f, 0.92f, 30, 0.00f,   0, 20, 0,  84,  16,   0,   9,    0,   0.0f, 12,   0,   0,   251, false, false, false, DECO_CLOUD},
   {"weather_rain",   0x9CCBFF, 0.90f, 0.90f, 0.86f, 0.86f, 34, 0.00f,   0, 20, 5,  64,  16,   0, -12,    0,   0.0f,  0,   2,   0,    90, true,  false, false, DECO_RAIN},
   {"weather_snow",   0xE6F6FF, 0.94f, 0.94f, 0.94f, 0.94f, 36, 0.00f,   0, 22, 4, 100,  18,   0,  24,    0,   0.9f,  6,   2,   0,   110, true,  false, false, DECO_SNOW},
-  {"weather_fog",    0xB9CBD8, 0.96f, 0.96f, 0.62f, 0.62f, 28, 0.00f,   0,  8, 0,  70,  16,   0,   0,    5,   0.0f, 14,   0,   0,   140, false, false, false, DECO_FOG},
+  {"weather_fog",    0xB9CBD8, 0.96f, 0.96f, 0.62f, 0.62f, 28, 0.00f,   0,  8, 0,  70,  16,   0,   0,    5,   0.0f,  8,   0,   0,   240, false, false, false, DECO_FOG},
 };
 // clang-format on
 

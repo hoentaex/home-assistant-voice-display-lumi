@@ -43,6 +43,9 @@ grep -rn "LUMI-CUSTOM" --include="*.yaml" .
   | Warnungen, Display aus (rund 67 s) | 22 | 0 |
   | Freier Heap | 161 kB | 113 kB |
 
+  Beim Wechsel zu `sleepy` oder einem Wettergesicht kommen noch ein bis zwei
+  Warnungen vor, danach nur vereinzelt. Neue Gesichter deshalb auf dem Gerät
+  prüfen (Warnung „ring buffer“ im Log).
 - **Korrektur:** Die Marotte „Lachen“ hatte im Original die Dauer 0 und war nie
   zu sehen.
 
@@ -111,7 +114,8 @@ ESPHOME_DATA_DIR="$HOME/.cache/esphome-lumi" ~/.venvs/esphome-lumi/bin/esphome c
 - `lumi/face_deco.h`: Sonne, Wolke, Tropfen, Flocken, Nebel, Zipfelmütze
 
 Vorschau ohne Gerät, nach mindestens einem `esphome compile`. Sie nutzt den
-echten Animations-Code und schreibt ein Video und ein Übersichtsbild:
+echten Animations-Code und schreibt ein Video und ein Übersichtsbild, dazu je
+Gesicht ein Bild (Ordner `faces`, für die README nach `docs/faces` kopieren):
 
 ```bash
 ~/.venvs/esphome-lumi/bin/python tools/face_preview/preview.py ~/Desktop/lumi-vorschau

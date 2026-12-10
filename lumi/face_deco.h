@@ -6,6 +6,8 @@
 //
 // Beim Platzieren gilt: was an den Augen vorbeizieht, kostet viel, weil deren
 // Leuchten jedes Mal neu gerechnet wird. Deshalb faellt alles seitlich.
+// Schraege Linien sind ebenfalls teuer, runde Flaechen nicht. Wird es zu viel,
+// verwirft die Aktivierungswort-Erkennung Audiodaten (Warnung "ring buffer").
 #pragma once
 
 #include <lvgl.h>
@@ -45,7 +47,6 @@ class FaceDeco {
       this->kind_ = want;
       this->in_ = 0;
       this->ticks_ = 0;
-      this->cap_dy_ = -9999;
       this->begin_();
     }
     if (this->kind_ == DECO_NONE)
@@ -59,7 +60,8 @@ class FaceDeco {
   static constexpr int CLOUD = 4;     // Flaechen 0..3 sind die Wolke
   static constexpr int FALLING = 6;
   static constexpr int POINTS = 8;
-  static constexpr int CAP = 4;
+  static constexpr int CAP = 7;
+  static constexpr int STARS = 2;
 
   struct Box {
     lv_obj_t *obj{};
@@ -138,9 +140,8 @@ class FaceDeco {
   void begin_() {
     switch (this->kind_) {
       case DECO_SUN:
-        this->color_box_(0, 0xFFC93C);
-        for (int i = 0; i < 8; i++)
-          this->color_line_(i, 0xFFC93C, 7);
+        for (int i = 0; i < 9; i++)
+          this->color_box_(i, 0xFFC93C);
         break;
       case DECO_CLOUD:
       case DECO_RAIN:
@@ -149,8 +150,9 @@ class FaceDeco {
         for (int i = 0; i < CLOUD; i++)
           this->color_box_(i, c);
         for (int i = 0; i < FALLING; i++) {
-          this->color_box_(CLOUD + i, 0x4FB4FF);
-          this->color_line_(i, 0xFFFFFF, 3);
+          this->color_box_(CLOUD + i, this->kind_ == DECO_RAIN ? 0x4FB4FF : 0xFFFFFF);
+          if (i < STARS)
+            this->color_line_(i, 0xFFFFFF, 3);
         }
         break;
       }
@@ -159,13 +161,10 @@ class FaceDeco {
           this->color_box_(i, 0x8C9CAA, 190);
         break;
       case DECO_NIGHT: {
-        static const int CAP_W[CAP] = {74, 60, 42, 26};
         for (int i = 0; i < 3; i++)
           this->color_line_(i, 0xA9B4FF, 5);
         for (int i = 0; i < CAP; i++)
-          this->color_line_(3 + i, 0x5B68D8, CAP_W[i]);
-        this->color_box_(0, 0xE6EAFF);
-        this->color_box_(1, 0xE6EAFF);
+          this->color_box_(i, i < CAP - 2 ? 0x5B68D8 : 0xE6EAFF);
         break;
       }
     }
@@ -178,14 +177,13 @@ class FaceDeco {
         const float out = (1.0f - this->in_) * 120.0f;
         const float x = 112 + out, y = -140 - out;
         this->place_(0, x, y, 52, 52);
-        // Jeden zweiten Takt reicht, die Strahlen drehen sich langsam
-        if (this->ticks_ % 2 && this->in_ > 0.98f)
-          break;
+        // Strahlen als Perlen, je Takt nur jede vierte
         for (int i = 0; i < 8; i++) {
+          if ((this->ticks_ + i) % 4 && this->in_ > 0.98f)
+            continue;
           const float a = t * 0.012f + i * 0.7853982f;
-          const float r = 47 + 3 * sinf(t * 0.08f);
-          const float p[2][2] = {{x + 37 * cosf(a), y + 37 * sinf(a)}, {x + r * cosf(a), y + r * sinf(a)}};
-          this->polyline_(i, p, 2);
+          const float d = i % 2 ? 9 : 13;
+          this->place_(1 + i, x + 42 * cosf(a), y + 42 * sinf(a), d, d);
         }
         break;
       }
@@ -206,10 +204,16 @@ class FaceDeco {
       case DECO_SNOW:
         this->cloud_(5 * sinf(t * 0.03f));
         for (int i = 0; i < FALLING; i++) {
-          if ((this->ticks_ + i) % 2)
+          const bool star = i < STARS;
+          if ((this->ticks_ + i) % (star ? 4 : 2))
             continue;
-          const Fall f = this->fall_(i, 1.8f);
+          const Fall f = this->fall_(i, star ? 1.2f : 1.8f);
           const float x = f.x + 7 * sinf(t * 0.05f + i * 2);
+          if (!star) {
+            const float d = (i % 2 ? 11 : 15) * f.size;
+            this->place_(CLOUD + i, x, f.y, d, d);
+            continue;
+          }
           // Drei Striche durch die Mitte, in einem Zug gezeichnet
           const float r = 11 * f.size;
           if (r < 2) {
@@ -242,20 +246,15 @@ class FaceDeco {
         break;
       }
       case DECO_NIGHT: {
-        // Zipfelmuetze: immer duennere Striche, dann Bommel und Rand. Sie
-        // hebt sich langsam mit dem Atem.
-        const int dy = (int) lroundf(3 * sinf(t * 0.042f) - (1.0f - this->in_) * 130);
-        if (dy != this->cap_dy_) {
-          this->cap_dy_ = dy;
-          static const float C[CAP + 1][2] = {{-32, -146}, {18, -153}, {48, -161}, {78, -157}, {108, -136}};
-          for (int i = 0; i < CAP; i++) {
-            const float p[2][2] = {{C[i][0], C[i][1] + dy}, {C[i + 1][0], C[i + 1][1] + dy}};
-            this->polyline_(3 + i, p, 2);
-          }
-          this->place_(0, 0, -124 + dy, 158, 32);
-          this->place_(1, 114, -124 + dy, 34, 34);
-        }
+        // Zipfelmuetze: immer kleinere Flaechen, dann Rand und Bommel
+        static const int C[CAP][4] = {{-6, -150, 132, 72}, {28, -162, 84, 60}, {60, -160, 58, 46}, {84, -150, 40, 36},
+                                      {100, -138, 28, 28}, {0, -124, 158, 32}, {114, -124, 34, 34}};
+        const float out = (1.0f - this->in_) * 130.0f;
+        for (int i = 0; i < CAP; i++)
+          this->place_(i, C[i][0], C[i][1] - out, C[i][2], C[i][3]);
         for (int i = 0; i < 3; i++) {
+          if ((this->ticks_ + i) % 3)
+            continue;
           // Steigt nach rechts oben und wird dabei groesser
           const float u = fmodf(t / 120.0f + i / 3.0f, 1.0f);
           const float s = (6 + 9 * u) * std::min(1.0f, std::min(u, 1.0f - u) * 7) * this->in_;
@@ -296,9 +295,8 @@ class FaceDeco {
   uint8_t kind_{DECO_NONE};
   float in_{0};  // 0 = draussen, 1 = da
   uint32_t ticks_{0};
-  int cap_dy_{-9999};
   Box box_[CLOUD + FALLING];
-  Line line_[8];
+  Line line_[3];
 };
 
 }  // namespace lumi

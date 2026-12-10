@@ -3,7 +3,7 @@
 
 Liest Widgets und Animations-Lambda aus packages/*.yaml, uebersetzt sie mit der
 LVGL-Version des letzten ESPHome-Builds und schreibt ein Video und ein
-Uebersichtsbild. Braucht clang, ffmpeg und einen vorherigen `esphome compile`.
+Uebersichtsbild, dazu je Emotion ein Bild fuer die README. Braucht clang, ffmpeg und einen vorherigen `esphome compile`.
 
     ~/.venvs/esphome-lumi/bin/python tools/face_preview/preview.py AUSGABEORDNER
 """
@@ -145,6 +145,21 @@ def main():
         mask = Image.new("L", (W, W), 0)
         ImageDraw.Draw(mask).ellipse((0, 0, W - 1, W - 1), fill=255)
         return Image.composite(img, Image.new("RGB", (W, W), (48, 48, 52)), mask)
+
+    # Einzelbilder mit durchsichtigem Rand. Muede: halb geschlossene Lider
+    faces = target / "faces"
+    faces.mkdir(exist_ok=True)
+    start, done = 0, set()
+    for name, _, _, _, n in SCENES:
+        if name not in done:
+            done.add(name)
+            t = n // 2 if name in ("neutral", "sleepy") else n - 5
+            img = frame(start + t).resize((240, 240), Image.LANCZOS).convert("RGBA")
+            mask = Image.new("L", (960, 960), 0)
+            ImageDraw.Draw(mask).ellipse((2, 2, 957, 957), fill=255)
+            img.putalpha(mask.resize((240, 240), Image.LANCZOS))
+            img.save(faces / f"{name}.png", optimize=True)
+        start += n
 
     # Uebersicht: je Emotion Uebergang (Takt 3, 7) und zwei spaetere Bilder
     seen, rows, start = set(), [], 0

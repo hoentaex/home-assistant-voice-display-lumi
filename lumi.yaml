@@ -29,7 +29,7 @@ substitutions:
   name: lumi
   friendly_name: Lumi
   # LUMI-CUSTOM: eigene Versionsnummer, damit sie in Home Assistant erkennbar ist
-  project_version: "0.5.14-lumi.6"
+  project_version: "0.5.14-lumi.7"
 
 packages:
   core: !include packages/core.yaml
