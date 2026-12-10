@@ -32,6 +32,8 @@ grep -rn "LUMI-CUSTOM" --include="*.yaml" .
   Für Wetterlagen ohne Gesicht, etwa eine klare Nacht, bleibt es bei Symbol und
   Temperatur. Die Zuordnung steht in `weather_emotion()` in `lumi/emotions.h`.
 - **Emotion aus Home Assistant**, siehe [Steuerung](#steuerung-aus-home-assistant).
+- **Nachhören:** Nach einer Antwort hört Lumi 3 Sekunden ohne Aktivierungswort
+  weiter zu, siehe [Nachhören](#nachhören).
 - **Größerer CPU-Cache** (`packages/lumi_performance.yaml`). Vorher verwarf die
   Aktivierungswort-Erkennung regelmäßig Audiodaten. Gemessen je 100 s nach dem
   Start, Ruhegesicht, zwei aktive Wörter:
@@ -71,6 +73,36 @@ Einstellungen.
 - Das gilt nur mit „Face“ als Standby-Seite.
 
 Beispiele zum Kopieren liegen in [`docs/ha-examples/`](ha-examples).
+
+## Nachhören
+
+Wer innerhalb von 3 Sekunden nach der Antwort weiterspricht, braucht kein
+Aktivierungswort. Sagt niemand etwas, geht Lumi ohne Ton und ohne Fehlergesicht in
+die Ruhe zurück. Zum Ausschalten gibt es den Schalter „Follow-up Listening“.
+
+- **Ende des Gesprächs:** „Danke“, „Stopp“, „Das war's“ und ähnliche Sätze
+  (`is_goodbye()` in `lumi/follow_up.h`), „Gute Nacht“ oder ein Tippen. Auf „Danke“
+  antwortet Lumi noch, hört danach aber nicht weiter zu.
+- **Höchstens fünfmal** hintereinander (`MAX_ROUNDS`), damit ein Fernseher kein
+  endloses Gespräch führt.
+- **Nicht nach Ansagen** aus Home Assistant und nur mit „Wake Word Engine: On
+  Device“.
+- Ein angezeigter Messwert weicht nach der Antwort dem zuhörenden Gesicht.
+- Endet die Antwort mit einem Fragezeichen, hört wie im Original Home Assistant
+  von sich aus weiter zu. Dafür gelten die 3 Sekunden nicht.
+
+Die Zeit steht als `lumi_follow_up_time` in `packages/lumi_follow_up.yaml`.
+
+Home Assistant muss melden, dass jemand spricht, sonst würde die Frist mitten im Satz
+abbrechen. Eine Spracherkennung, die das Satzende selbst bestimmt, meldet das nicht
+(in Home Assistant 2026.12 die neue Cloud-Erkennung aus den Labs). Dann bleibt das
+Nachhören aus, und im Log steht „Sprechbeginn wurde nicht gemeldet“.
+
+Regeln prüfen, wenn sich `lumi/follow_up.h` geändert hat:
+
+```bash
+clang++ -std=c++20 -Ilumi tools/follow_up_test.cpp -o /tmp/lumi-test && /tmp/lumi-test
+```
 
 ## Einrichten
 

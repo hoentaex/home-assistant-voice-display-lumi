@@ -29,7 +29,7 @@ substitutions:
   name: lumi
   friendly_name: Lumi
   # LUMI-CUSTOM: eigene Versionsnummer, damit sie in Home Assistant erkennbar ist
-  project_version: "0.5.14-lumi.7"
+  project_version: "0.5.14-lumi.8"
 
 packages:
   core: !include packages/core.yaml
@@ -42,6 +42,8 @@ packages:
   lumi_face_engine: !include packages/lumi_face_engine.yaml
   lumi_emotions: !include packages/lumi_emotions.yaml
   lumi_control: !include packages/lumi_control.yaml
+  # LUMI-CUSTOM: nach einer Antwort kurz weiter zuhoeren
+  lumi_follow_up: !include packages/lumi_follow_up.yaml
   # LUMI-CUSTOM: mehr Cache fuer die Aktivierungswoerter
   lumi_performance: !include packages/lumi_performance.yaml
   # LUMI-CUSTOM: keine Updates aus den Original-Releases, sie wuerden diese

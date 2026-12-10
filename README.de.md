@@ -22,6 +22,7 @@ Gesicht.
 ## Was dieser Fork anders macht
 
 - **Gesichter mit Emotionen**, passend zu Gespräch und Wetter
+- **Nachhören**: kurze Anschlussfragen ohne Aktivierungswort
 - **Steuerung aus Home Assistant:** jedes Gesicht lässt sich auf Zeit oder
   dauerhaft setzen
 - **Zuverlässigere Aktivierungswörter** durch einen größeren CPU-Cache

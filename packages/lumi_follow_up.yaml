@@ -1,0 +1,137 @@
+# LUMI-CUSTOM: nach einer Antwort kurz weiter zuhoeren, ohne Aktivierungswort.
+#
+# Die Regeln stehen in lumi/follow_up.h. Eingehaengt ist das Skript
+# lumi_follow_up in end_session (voice.yaml), kurz bevor das Aktivierungswort
+# wieder scharf wird. Endet eine Antwort mit einem Fragezeichen, hoert Home
+# Assistant von sich aus weiter zu, dann laeuft das hier nicht.
+#
+# Nur mit "Wake Word Engine: On Device".
+substitutions:
+  # So lange darf es bis zum ersten Wort dauern
+  lumi_follow_up_time: 3s
+  # Home Assistant meldet den Sprechbeginn erst nach 0,3 s Sprache
+  lumi_follow_up_grace: 500ms
+
+esphome:
+  includes:
+    - lumi/follow_up.h
+
+switch:
+  - platform: template
+    id: lumi_follow_up_enabled
+    name: "Follow-up Listening"
+    icon: mdi:message-reply-text
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+
+# Haengt sich hinten an die Listen in voice.yaml an
+voice_assistant:
+  on_listening:
+    - lambda: lumi::follow_up.listening(!id(is_followup));
+    - if:
+        condition:
+          lambda: return lumi::follow_up.waiting();
+        then:
+          - script.execute: lumi_follow_up_limit
+  on_stt_vad_start:
+    - lambda: lumi::follow_up.speech();
+  on_stt_end:
+    - lambda: lumi::follow_up.heard(x);
+  on_intent_end:
+    - lambda: lumi::follow_up.answered();
+  on_tts_start:
+    - lambda: lumi::follow_up.reply(x);
+  on_error:
+    - if:
+        condition:
+          lambda: return lumi::follow_up.ignores(code);
+        then:
+          - script.execute: lumi_follow_up_close
+  on_client_disconnected:
+    - lambda: lumi::follow_up.cancel();
+
+script:
+  # Wer tippt, will Ruhe
+  - id: !extend abort_session
+    then:
+      - lambda: lumi::follow_up.cancel();
+
+  # end_session wartet auf dieses Skript. Sobald Home Assistant aufnimmt, bricht
+  # on_listening end_session ab. Klappt das nicht, geht es dort normal weiter.
+  - id: lumi_follow_up
+    mode: restart
+    then:
+      - if:
+          condition:
+            and:
+              - lambda: |-
+                  if (lumi::follow_up.no_speech_event())
+                    ESP_LOGW("lumi", "Kein Nachhoeren: Sprechbeginn wurde nicht gemeldet");
+                  return lumi::follow_up.due() && !id(timer_ringing)
+                      && (id(voice_assistant_phase) == ${phase_idle}
+                          || id(voice_assistant_phase) == ${phase_result})
+                      && id(wake_word_engine_location).current_option() == "On Device";
+              - switch.is_on: lumi_follow_up_enabled
+              - switch.is_off: mute
+              - not:
+                  voice_assistant.is_running:
+              - not:
+                  speaker.is_playing:
+          then:
+            - lambda: |-
+                lumi::follow_up.open();
+                ESP_LOGI("lumi", "Nachhoeren, Runde %u", lumi::follow_up.round());
+                // Schon jetzt, sonst startet der Wachhund in voice.yaml
+                // womoeglich das Aktivierungswort dazwischen
+                id(voice_assistant_phase) = ${phase_listening};
+            - script.execute: update_ui
+            - voice_assistant.start:
+            - wait_until:
+                condition:
+                  or:
+                    - lambda: return !lumi::follow_up.opening();
+                    - not:
+                        voice_assistant.is_running:
+                timeout: 3s
+            - if:
+                condition:
+                  lambda: return lumi::follow_up.opening();
+                then:
+                  - lambda: |-
+                      ESP_LOGW("lumi", "Nachhoeren kam nicht zustande");
+                      lumi::follow_up.cancel();
+                  - if:
+                      condition:
+                        lambda: return id(voice_assistant_phase) == ${phase_listening};
+                      then:
+                        - script.execute: set_idle_or_muted
+                        - script.execute: update_ui
+          else:
+            - lambda: lumi::follow_up.cancel();
+
+  - id: lumi_follow_up_limit
+    mode: restart
+    then:
+      - delay: ${lumi_follow_up_time}
+      - delay: ${lumi_follow_up_grace}
+      - if:
+          condition:
+            lambda: |-
+              return lumi::follow_up.waiting()
+                  && id(voice_assistant_phase) == ${phase_listening};
+          then:
+            - script.execute: lumi_follow_up_close
+
+  # Ohne Ton und ohne Fehlergesicht zurueck in die Ruhe
+  - id: lumi_follow_up_close
+    mode: restart
+    then:
+      - logger.log:
+          level: INFO
+          tag: lumi
+          format: "Nachhoeren still beendet"
+      - voice_assistant.stop:
+      - script.execute: set_idle_or_muted
+      - script.execute: update_ui
+      - script.execute: end_session

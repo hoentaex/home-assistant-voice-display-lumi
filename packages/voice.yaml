@@ -577,6 +577,8 @@ voice_assistant:
           and:
             - lambda: return !id(init_in_progress);
             - lambda: return code != "duplicate_wake_up_detected";
+            # LUMI-CUSTOM: Stille beim Nachhoeren ist kein Fehler
+            - lambda: return !lumi::follow_up.ignores(code);
         then:
           # Fehlerklassen. Die Codes stammen teils aus der Pipeline in Home
           # Assistant, teils aus der ESPHome-Komponente selbst
@@ -944,6 +946,9 @@ script:
                   not:
                     voice_assistant.is_running:
                 timeout: 5s
+      # LUMI-CUSTOM: erst kurz nachhoeren (packages/lumi_follow_up.yaml)
+      - script.execute: lumi_follow_up
+      - script.wait: lumi_follow_up
       # Ueber das Skript statt direkt micro_wake_word.start: das beruecksichtigt
       # die gewaehlte Engine und respektiert eine waehrend des Vorgangs
       # gesetzte Stummschaltung.

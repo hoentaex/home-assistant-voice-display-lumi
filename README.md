@@ -22,6 +22,7 @@ replying — optionally with a small animated face.
 ## What this fork does differently
 
 - **Faces with emotions** that match the conversation and the weather
+- **Follow-up listening**: short follow-up questions without the wake word
 - **Control from Home Assistant:** set any face for a while or permanently
 - **More reliable wake words** thanks to a larger CPU cache
 - **No automatic updates** from the original releases
