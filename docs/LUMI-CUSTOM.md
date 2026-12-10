@@ -15,7 +15,6 @@ grep -rn "LUMI-CUSTOM" --include="*.yaml" .
   Firmware überschreiben. Die Entität `update.*_firmware` entfällt dadurch.
 - **Eigene Versionsnummer** (`0.5.14-lumi.N`), damit in Home Assistant sichtbar
   ist, welche Firmware läuft.
-
 - **Gesicht mit Emotionen** (wenn als Standby-Seite „Face“ gewählt ist):
 
   | Emotion | Wann |
@@ -104,21 +103,85 @@ ESPHOME_DATA_DIR="$HOME/.cache/esphome-lumi" ~/.venvs/esphome-lumi/bin/esphome c
 
 ## Emotionen anpassen
 
-- `lumi/emotions.h`: Parametersätze, dort steht auch, wie eine neue dazukommt
-- `packages/lumi_emotions.yaml`: welcher Zustand welche Emotion zeigt
-- `lumi/face_engine.h`: Übergänge und Zeichnen
-- `lumi/emotion_state.h`: Vorrang zwischen Assist und Home Assistant, Test in
-  `tools/emotion_state_test.cpp`
-- `packages/lumi_control.yaml`: Select und Aktion für Home Assistant. Eine neue
-  Emotion auch dort in `options` eintragen
-- `lumi/face_deco.h`: Sonne, Wolke, Tropfen, Flocken, Nebel, Zipfelmütze
+| Datei | Inhalt |
+|---|---|
+| `lumi/emotions.h` | Parametersätze, Zuordnung der Wetterlagen |
+| `lumi/face_deco.h` | Sonne, Wolke, Tropfen, Flocken, Nebel, Zipfelmütze |
+| `lumi/face_engine.h` | Übergänge und Zeichnen |
+| `lumi/emotion_state.h` | Vorrang zwischen Assist und Home Assistant |
+| `packages/lumi_emotions.yaml` | welcher Zustand welche Emotion zeigt |
+| `packages/lumi_control.yaml` | Select und Aktion für Home Assistant |
 
-Vorschau ohne Gerät, nach mindestens einem `esphome compile`. Sie nutzt den
-echten Animations-Code und schreibt ein Video und ein Übersichtsbild, dazu je
-Gesicht ein Bild (Ordner `faces`, für die README nach `docs/faces` kopieren):
+### Neue Emotion hinzufügen
+
+Beispiel: ein Gesicht `weather_lightning` für Gewitter.
+
+1. **Nummer:** in `lumi/emotions.h` in `EmotionId` direkt vor `EMOTION_COUNT`
+   eintragen. Nicht dazwischen, sonst verschieben sich die Nummern in der
+   Vorschau.
+
+   ```cpp
+   WEATHER_FOG,
+   WEATHER_LIGHTNING,
+   EMOTION_COUNT
+   ```
+
+2. **Parametersatz:** in `EMOTIONS` als letzte Zeile anfügen. Am einfachsten eine
+   ähnliche Zeile kopieren und ändern. Die Bedeutung der Spalten steht darüber in
+   `struct Emotion`. Den Übergang von und zu anderen Gesichtern macht die Engine.
+
+   ```cpp
+   {"weather_lightning", 0xCBB2FF, 0.92f, 0.92f, 1.00f, 1.00f, 36, 0.00f, 0, 20, 5, 50, 16, 0, -8, 0, 0.0f, 0, 2, 0, 70, true, false, false, DECO_RAIN},
+   ```
+
+3. **Auslöser**, je nach Emotion:
+   - Wetter: in `weather_emotion()` die Wetterlagen aus Home Assistant zuordnen,
+     hier `lightning` und `lightning-rainy`.
+   - Zustand von Assist: in `packages/lumi_emotions.yaml`.
+   - Nur aus Home Assistant: nichts weiter nötig.
+
+4. **Auswahl:** in `packages/lumi_control.yaml` den Namen **hinten** an `options`
+   anhängen. Das Gerät speichert die Position, nicht den Namen.
+
+5. **Vorschau:** in `tools/face_preview/preview.py` eine Zeile in `SCENES`
+   ergänzen. `5, 3` und die Nummer aus Schritt 1 (gezählt ab 0) zeigen jede
+   beliebige Emotion, die letzte Zahl ist die Dauer in Takten zu 33 ms.
+
+   ```python
+   ("weather_lightning", 5, 3, 12, 110),
+   ```
+
+6. **Doku:** Tabelle oben, beide READMEs, `docs/faces` und die Listen in
+   `docs/ha-examples`.
+
+**Neues gezeichnetes Element** (zum Beispiel ein Blitz): Nummer in `DecoId`
+(`lumi/emotions.h`), Farben in `begin_()` und Bewegung in `step_()`
+(`lumi/face_deco.h`). Es gibt zehn runde Flächen und drei Linien, die sich alle
+Elemente teilen. Runde Flächen neben dem Gesicht sind günstig. Schräge Linien und
+alles, was an den Augen vorbeizieht, kosten viel Rechenzeit.
+
+### Prüfen
+
+**Vorschau ohne Gerät**, nach mindestens einem `esphome compile`. Sie nutzt den
+echten Animations-Code und schreibt ein Video, ein Übersichtsbild und je Gesicht
+ein Bild (Ordner `faces`, für die README nach `docs/faces` kopieren):
 
 ```bash
 ~/.venvs/esphome-lumi/bin/python tools/face_preview/preview.py ~/Desktop/lumi-vorschau
+```
+
+**Vorrangregeln**, wenn sich `lumi/emotion_state.h` geändert hat:
+
+```bash
+clang++ -std=c++20 -Ilumi tools/emotion_state_test.cpp -o /tmp/lumi-test && /tmp/lumi-test
+```
+
+**Auf dem Gerät**, nach dem Flashen. Das Skript zeigt die Gesichter nacheinander
+und zählt, wie oft die Aktivierungswort-Erkennung Audiodaten verworfen hat. Ziel
+ist 0, beim Wechsel sind 1 bis 2 üblich. Werden es mehr, das Gesicht vereinfachen.
+
+```bash
+~/.venvs/esphome-lumi/bin/python tools/measure_faces.py lumi-XXXXXX.local sleepy weather_snow
 ```
 
 ### Für später vorgemerkt
@@ -170,12 +233,59 @@ neu gesetzt werden.
 
 ## Upstream übernehmen
 
-```bash
-git fetch upstream
-```
+Einmalig, falls `git remote -v` kein `upstream` zeigt:
 
 ```bash
-git merge upstream/main
+git remote add upstream https://github.com/mohoel/home-assistant-voice-display.git
 ```
 
-Danach die mit `LUMI-CUSTOM` markierten Stellen prüfen und neu kompilieren.
+1. Neuen Stand holen und ansehen. Ohne Ausgabe gibt es nichts zu übernehmen.
+
+   ```bash
+   git fetch upstream
+   ```
+
+   ```bash
+   git log --oneline HEAD..upstream/main
+   ```
+
+2. In einem eigenen Branch zusammenführen:
+
+   ```bash
+   git switch -c upstream-test lumi-custom
+   ```
+
+   ```bash
+   git merge upstream/main
+   ```
+
+3. Bei Konflikten die mit `LUMI-CUSTOM` markierten Stellen behalten und die
+   Neuerungen des Originals darum herum übernehmen. Mit `git merge --abort` geht
+   es zurück zum Anfang.
+
+4. Prüfen:
+   - Sind alle Markierungen noch da (`grep` ganz oben)?
+   - Ist `packages/update.yaml` in `lumi.yaml` weiterhin nicht eingebunden?
+   - Versionsnummer in `lumi.yaml` anpassen, zum Beispiel `0.5.15-lumi.1`.
+   - Wurde das neue Release mit einer anderen ESPHome-Version gebaut? Maßgeblich
+     ist das Image, die Angabe in `release.yml` war bei v0.5.14 veraltet:
+
+     ```bash
+     strings docs/firmware.ota.bin | grep -oE '202[0-9]\.[0-9]+\.[0-9]+' | sort -u
+     ```
+   - Kompilieren, Vorschau ansehen, flashen und die Gesichter messen.
+
+5. Wenn alles läuft, übernehmen:
+
+   ```bash
+   git switch lumi-custom
+   ```
+
+   ```bash
+   git merge upstream-test
+   ```
+
+**Getestet am 10.12.2026:** `upstream/main` enthielt nichts Neues. Zur Probe
+wurden die eigenen Änderungen deshalb auf v0.5.10, v0.5.12 und v0.5.13 gesetzt und
+jeweils mit dem Stand von v0.5.14 zusammengeführt. Das ging ohne Konflikte, das
+Ergebnis war jedes Mal identisch mit diesem Branch.

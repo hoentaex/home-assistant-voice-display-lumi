@@ -3,7 +3,8 @@
 
 Liest Widgets und Animations-Lambda aus packages/*.yaml, uebersetzt sie mit der
 LVGL-Version des letzten ESPHome-Builds und schreibt ein Video und ein
-Uebersichtsbild, dazu je Emotion ein Bild fuer die README. Braucht clang, ffmpeg und einen vorherigen `esphome compile`.
+Uebersichtsbild, dazu je Emotion ein Bild fuer die README. Braucht clang, ffmpeg
+und einen vorherigen `esphome compile`.
 
     ~/.venvs/esphome-lumi/bin/python tools/face_preview/preview.py AUSGABEORDNER
 """

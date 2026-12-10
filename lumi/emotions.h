@@ -1,9 +1,6 @@
 // LUMI-CUSTOM: Parametersaetze der Emotionen.
 //
-// Eine neue Emotion braucht drei Schritte:
-//   1. eine Nummer in EmotionId (vor EMOTION_COUNT),
-//   2. eine Zeile in EMOTIONS an derselben Stelle,
-//   3. einen Ausloeser in packages/lumi_emotions.yaml.
+// Anleitung fuer eine neue Emotion: docs/LUMI-CUSTOM.md.
 // Gezeichnete Elemente rund ums Gesicht stehen in lumi/face_deco.h.
 // Alle Uebergaenge macht die Engine (lumi/face_engine.h).
 #pragma once
